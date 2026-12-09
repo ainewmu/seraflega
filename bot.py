@@ -35,23 +35,24 @@ from jobs_data import JOBS, JOBS_SEED_VERSION   # the real job list
 
 TEXTS = {
     "en": {
-        "welcome": "👋 Welcome to <b>Ethiopia Jobs Bot</b>!\n\nPick a category below, or type a keyword like <i>bank</i>, <i>Hawassa</i> or <i>engineer</i> to search.\n\n🆓 Free: 35% of the jobs\n💎 Subscribe: all jobs + salaries + we apply for you",
+        "welcome": "👋 Welcome to <b>Ethiopia Jobs Bot</b>!\n\nPick a category below, or type a keyword like <i>bank</i>, <i>driver</i> or <i>engineer</i> to search.\n\n🆓 Free: 35% of the jobs\n💎 Subscribe: all jobs + salaries + locations + we apply for you",
         "all_jobs": "📋 All jobs",
         "change_lang": "🌐 Change language",
         "no_jobs": "No jobs found. Try another keyword or category.",
         "apply": "📩 Apply through us",
         "salary": "💰 Salary",
         "salary_locked": "🔒 Subscribers only",
+        "location": "📍 Location",
         "subscribe": "💎 Subscribe – see all jobs",
         "next": "➡️ Show more jobs",
         "more": "Showing {n} of {total} jobs.",
-        "locked": "🔒 {n} more jobs here are for subscribers only.\nSubscribe once to see ALL jobs with their salaries, and we will apply for you.",
-        "pay_info": "💎 <b>Subscribe once – lifetime access for {price} birr</b>\n\nWhat you get:\n✅ See <b>all</b> jobs – free users see only 35%\n✅ See the <b>salary</b> of every job\n✅ We apply for you – send your education papers and we submit your application\n✅ New jobs added all the time, forever\n\nPayment options:\n{accounts}\n\nAfter paying, tap the button below and send a screenshot of your payment.",
+        "locked": "🔒 {n} more jobs here are for subscribers only.\nSubscribe once to see ALL jobs with their salaries and locations, and we will apply for you.",
+        "pay_info": "💎 <b>Subscribe once – lifetime access for {price} birr</b>\n\nWhat you get:\n✅ See <b>all</b> jobs – free users see only 35%\n✅ See the <b>salary and location</b> of every job\n✅ We apply for you – send your education papers and we submit your application\n✅ New jobs added all the time, forever\n\nPayment options:\n{accounts}\n\nAfter paying, tap the button below and send a screenshot of your payment.",
         "i_paid": "📸 I've paid – send screenshot",
         "send_shot": "Please send your payment screenshot (as a photo) now.",
         "shot_received": "✅ Screenshot received. Please wait while we verify your payment.",
         "pending": "⏳ Your payment is still being verified. Please wait.",
-        "approved": "🎉 Payment confirmed! You can now see all jobs with salaries and apply through us, forever.",
+        "approved": "🎉 Payment confirmed! You can now see all jobs with salaries and locations and apply through us, forever.",
         "rejected": "❌ We couldn't confirm your payment. Please send a clear, correct screenshot.",
         "need_photo": "Please send a photo (screenshot) of your payment.",
         "apply_intro": "📎 <b>Applying for: {title}</b>\n\nSend your <b>education documents</b> (photos or PDF), your CV if you have one, and your <b>phone number</b> as a text message.\nWhen you have sent everything, tap the button below. We will apply for you and message you here.",
@@ -64,23 +65,24 @@ TEXTS = {
         "applied_notice": "🎉 We have submitted your application for <b>{title}</b> ({company}). Good luck!",
     },
     "am": {
-        "welcome": "👋 እንኳን ወደ <b>Ethiopia Jobs Bot</b> በደህና መጡ!\n\nምድብ ይምረጡ ወይም ቁልፍ ቃል ይጻፉ (ለምሳሌ፦ <i>bank</i>, <i>Hawassa</i>)።\n\n🆓 ነፃ፦ 35% ስራዎች\n💎 ሲመዘገቡ፦ ሁሉም ስራዎች + ደመወዝ + እኛ እናመለክትልዎታለን",
+        "welcome": "👋 እንኳን ወደ <b>Ethiopia Jobs Bot</b> በደህና መጡ!\n\nምድብ ይምረጡ ወይም ቁልፍ ቃል ይጻፉ (ለምሳሌ፦ <i>bank</i>, <i>driver</i>)።\n\n🆓 ነፃ፦ 35% ስራዎች\n💎 ሲመዘገቡ፦ ሁሉም ስራዎች + ደመወዝ + አካባቢ + እኛ እናመለክትልዎታለን",
         "all_jobs": "📋 ሁሉም ስራዎች",
         "change_lang": "🌐 ቋንቋ ቀይር",
         "no_jobs": "ምንም ስራ አልተገኘም። ሌላ ቁልፍ ቃል ወይም ምድብ ይሞክሩ።",
         "apply": "📩 በእኛ በኩል ያመልክቱ",
         "salary": "💰 ደመወዝ",
         "salary_locked": "🔒 ለተመዝጋቢዎች ብቻ",
+        "location": "📍 አካባቢ",
         "subscribe": "💎 ይመዝገቡ – ሁሉንም ስራዎች ይመልከቱ",
         "next": "➡️ ተጨማሪ ስራዎች አሳይ",
         "more": "ከ{total} ስራዎች {n} ይታያሉ።",
-        "locked": "🔒 በዚህ ዝርዝር ውስጥ ተጨማሪ {n} ስራዎች ለተመዝጋቢዎች ብቻ ናቸው።\nአንድ ጊዜ ይመዝገቡ፣ ሁሉንም ስራዎች ከደመወዛቸው ጋር ይመልከቱ፣ እኛም እናመለክትልዎታለን።",
-        "pay_info": "💎 <b>አንድ ጊዜ ይመዝገቡ – የዕድሜ ልክ አገልግሎት በ{price} ብር</b>\n\nየሚያገኙት፦\n✅ <b>ሁሉንም</b> ስራዎች ማየት – ነፃ ተጠቃሚዎች 35% ብቻ ያያሉ\n✅ የእያንዳንዱን ስራ <b>ደመወዝ</b> ማየት\n✅ እኛ እናመለክትልዎታለን – የትምህርት ማስረጃዎን ይላኩ፣ ማመልከቻዎን እኛ እናስገባለን\n✅ አዳዲስ ስራዎች ሁልጊዜ ይጨመራሉ\n\nየክፍያ አማራጮች፦\n{accounts}\n\nከከፈሉ በኋላ ከታች ያለውን ቁልፍ ተጭነው የክፍያውን ስክሪንሾት ይላኩ።",
+        "locked": "🔒 በዚህ ዝርዝር ውስጥ ተጨማሪ {n} ስራዎች ለተመዝጋቢዎች ብቻ ናቸው።\nአንድ ጊዜ ይመዝገቡ፣ ሁሉንም ስራዎች ከደመወዛቸውና ከአካባቢያቸው ጋር ይመልከቱ፣ እኛም እናመለክትልዎታለን።",
+        "pay_info": "💎 <b>አንድ ጊዜ ይመዝገቡ – የዕድሜ ልክ አገልግሎት በ{price} ብር</b>\n\nየሚያገኙት፦\n✅ <b>ሁሉንም</b> ስራዎች ማየት – ነፃ ተጠቃሚዎች 35% ብቻ ያያሉ\n✅ የእያንዳንዱን ስራ <b>ደመወዝና አካባቢ</b> ማየት\n✅ እኛ እናመለክትልዎታለን – የትምህርት ማስረጃዎን ይላኩ፣ ማመልከቻዎን እኛ እናስገባለን\n✅ አዳዲስ ስራዎች ሁልጊዜ ይጨመራሉ\n\nየክፍያ አማራጮች፦\n{accounts}\n\nከከፈሉ በኋላ ከታች ያለውን ቁልፍ ተጭነው የክፍያውን ስክሪንሾት ይላኩ።",
         "i_paid": "📸 ከፍያለሁ – ስክሪንሾት ላክ",
         "send_shot": "እባክዎ የክፍያውን ስክሪንሾት (ፎቶ) አሁን ይላኩ።",
         "shot_received": "✅ ስክሪንሾቱ ደርሶናል። ክፍያዎ እስኪረጋገጥ ድረስ ይጠብቁ።",
         "pending": "⏳ ክፍያዎ በመረጋገጥ ላይ ነው። እባክዎ ይጠብቁ።",
-        "approved": "🎉 ክፍያዎ ተረጋግጧል! አሁን ሁሉንም ስራዎች ከደመወዝ ጋር ማየት እና በእኛ በኩል ማመልከት ይችላሉ።",
+        "approved": "🎉 ክፍያዎ ተረጋግጧል! አሁን ሁሉንም ስራዎች ከደመወዝና ከአካባቢ ጋር ማየት እና በእኛ በኩል ማመልከት ይችላሉ።",
         "rejected": "❌ ክፍያዎን ማረጋገጥ አልተቻለም። እባክዎ ግልጽና ትክክለኛ ስክሪንሾት ይላኩ።",
         "need_photo": "እባክዎ የክፍያውን ፎቶ (ስክሪንሾት) ይላኩ።",
         "apply_intro": "📎 <b>የሚያመለክቱት ለ፦ {title}</b>\n\n<b>የትምህርት ማስረጃዎችዎን</b> (ፎቶ ወይም PDF)፣ ካለዎት ሲቪ፣ እና <b>ስልክ ቁጥርዎን</b> በጽሑፍ ይላኩ።\nሁሉንም ከላኩ በኋላ ከታች ያለውን ቁልፍ ይጫኑ። እኛ እናመለክትልዎታለን፣ እዚሁ እናሳውቅዎታለን።",
@@ -93,23 +95,24 @@ TEXTS = {
         "applied_notice": "🎉 ለ<b>{title}</b> ({company}) ማመልከቻዎን አስገብተናል። መልካም ዕድል!",
     },
     "om": {
-        "welcome": "👋 Baga nagaan gara <b>Ethiopia Jobs Bot</b> dhufte!\n\nGosa filadhu ykn jecha barbaaddu barreessi (fkn: <i>bank</i>, <i>Hawassa</i>).\n\n🆓 Bilisaan: hojiiwwan 35%\n💎 Yeroo galmaa'tu: hojiiwwan hunda + mindaa + nuti siif iyyanna",
+        "welcome": "👋 Baga nagaan gara <b>Ethiopia Jobs Bot</b> dhufte!\n\nGosa filadhu ykn jecha barbaaddu barreessi (fkn: <i>bank</i>, <i>driver</i>).\n\n🆓 Bilisaan: hojiiwwan 35%\n💎 Yeroo galmaa'tu: hojiiwwan hunda + mindaa + iddoo + nuti siif iyyanna",
         "all_jobs": "📋 Hojiiwwan hunda",
         "change_lang": "🌐 Afaan jijjiiri",
         "no_jobs": "Hojiin hin argamne. Jecha biraa ykn gosa biraa yaali.",
         "apply": "📩 Karaa keenyaan iyyadhu",
         "salary": "💰 Mindaa",
         "salary_locked": "🔒 Miseensota qofaaf",
+        "location": "📍 Iddoo",
         "subscribe": "💎 Galmaa'i – hojiiwwan hunda ilaali",
         "next": "➡️ Hojiiwwan dabalataa agarsiisi",
         "more": "Hojiiwwan {total} keessaa {n} agarsiifamaniiru.",
-        "locked": "🔒 Tarreeffama kana keessatti hojiiwwan {n} dabalataa miseensota qofaaf.\nSi'a tokko galmaa'i, hojiiwwan hunda mindaa isaanii wajjin ilaali, nuti siif iyyanna.",
-        "pay_info": "💎 <b>Si'a tokko galmaa'i – tajaajila umurii guutuu Birr {price}</b>\n\nWaan argattu:\n✅ Hojiiwwan <b>hunda</b> ilaaluu – fayyadamtoonni bilisaa 35% qofa ilaalu\n✅ <b>Mindaa</b> hojii hunda ilaaluu\n✅ Nuti siif iyyanna – ragaa barnootaa kee ergi, iyyannoo kee nuti galchina\n✅ Hojiiwwan haaraan yeroo hunda dabalamu\n\nMala kaffaltii:\n{accounts}\n\nErga kaffaltee booda, button armaan gadii cuqaasiitii screenshot kaffaltii ergi.",
+        "locked": "🔒 Tarreeffama kana keessatti hojiiwwan {n} dabalataa miseensota qofaaf.\nSi'a tokko galmaa'i, hojiiwwan hunda mindaa fi iddoo isaanii wajjin ilaali, nuti siif iyyanna.",
+        "pay_info": "💎 <b>Si'a tokko galmaa'i – tajaajila umurii guutuu Birr {price}</b>\n\nWaan argattu:\n✅ Hojiiwwan <b>hunda</b> ilaaluu – fayyadamtoonni bilisaa 35% qofa ilaalu\n✅ <b>Mindaa fi iddoo</b> hojii hunda ilaaluu\n✅ Nuti siif iyyanna – ragaa barnootaa kee ergi, iyyannoo kee nuti galchina\n✅ Hojiiwwan haaraan yeroo hunda dabalamu\n\nMala kaffaltii:\n{accounts}\n\nErga kaffaltee booda, button armaan gadii cuqaasiitii screenshot kaffaltii ergi.",
         "i_paid": "📸 Kaffaleera – screenshot ergi",
         "send_shot": "Maaloo screenshot (suuraa) kaffaltii amma ergi.",
         "shot_received": "✅ Screenshot argadheerra. Hanga kaffaltiin kee mirkanaa'utti eegi.",
         "pending": "⏳ Kaffaltiin kee mirkaneeffamaa jira. Maaloo eegi.",
-        "approved": "🎉 Kaffaltiin kee mirkanaa'eera! Amma hojiiwwan hunda mindaa wajjin ilaaluu fi karaa keenyaan iyyachuu dandeessa.",
+        "approved": "🎉 Kaffaltiin kee mirkanaa'eera! Amma hojiiwwan hunda mindaa fi iddoo wajjin ilaaluu fi karaa keenyaan iyyachuu dandeessa.",
         "rejected": "❌ Kaffaltiin kee mirkaneeffachuu hin dandeenye. Maaloo screenshot ifaa fi sirrii ergi.",
         "need_photo": "Maaloo suuraa (screenshot) kaffaltii ergi.",
         "apply_intro": "📎 <b>Iyyannoo: {title}</b>\n\n<b>Ragaalee barnootaa kee</b> (suuraa ykn PDF), CV yoo qabaatte, fi <b>lakkoofsa bilbilaa kee</b> barreeffamaan ergi.\nHunda erguun booda button armaan gadii cuqaasi. Nuti siif iyyanna, asuma si beeksifna.",
@@ -322,9 +325,10 @@ def main_menu(uid):
 def job_text(uid, j, paid):
     e = html.escape
     salary = e(j["salary"] or "-") if paid else t(uid, "salary_locked")
+    location = e(j["location"] or "-") if paid else t(uid, "salary_locked")
     text = (f"💼 <b>{e(j['title'])}</b>\n"
             f"🏢 {e(j['company'])}\n"
-            f"📍 {e(j['location'])}\n"
+            f"{t(uid, 'location')}: {location}\n"
             f"🕒 {e(j['type'])}\n")
     if j["details"]:
         text += f"📝 {e(j['details'])}\n"
@@ -895,11 +899,12 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await start(update, context)
         return
     kw = f"%{update.message.text.strip().lower()}%"
+    by_location = is_paid(uid)          # location is a subscriber feature
     with db() as c:
         jobs = c.execute(
-            "SELECT * FROM jobs WHERE lower(title) LIKE ? OR lower(company) LIKE ? "
-            "OR lower(location) LIKE ? OR lower(category) LIKE ? ORDER BY id DESC",
-            (kw, kw, kw, kw)).fetchall()
+            "SELECT * FROM jobs WHERE lower(title) LIKE ? OR lower(company) LIKE ? OR lower(category) LIKE ?"
+            + (" OR lower(location) LIKE ?" if by_location else "") + " ORDER BY id DESC",
+            (kw, kw, kw) + ((kw,) if by_location else ())).fetchall()
     await send_jobs(context, uid, uid, jobs)
 
 
