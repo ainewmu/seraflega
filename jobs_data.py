@@ -2,7 +2,7 @@
 # After that, add/delete jobs from the admin panel inside the bot.
 # Row format: (category, title, company, location, type, salary, details)
 # No deadlines and no apply links are stored on purpose: people apply through the bot.
-JOBS_SEED_VERSION = "2"
+JOBS_SEED_VERSION = "3"
 
 SAL_BANK = "30,000 – 40,000 birr"
 SAL_NGO = "45,000 – 60,000 birr"
@@ -181,3 +181,26 @@ JOBS = (
        ag("Other Jobs", "Multipurpose Worker", "8,500 birr", "Above grade 10 · No experience · Male"),
        ag("Other Jobs", "General Worker (multipurpose)", "12,000 birr", "No education required · No experience")]
 )
+
+
+# ---------- locations ----------
+LOC_BANK = "All regions of Ethiopia"
+LOC_NGO = "Addis Ababa, Adama, Hawassa, Bahir Dar, Semera"
+LOC_AA = "Addis Ababa"
+
+
+def _fix_location(row):
+    cat, title, company, loc, typ, salary, details = row
+    if cat == "Bank":                       # bank jobs: all regions
+        if loc not in ("Ethiopia", "Addis Ababa"):
+            details = " · ".join(x for x in (details, "Branch/office: " + loc) if x)
+        loc = LOC_BANK
+    elif cat == "NGO":                      # NGO jobs: only these cities (specific project towns are kept)
+        if loc in ("Ethiopia", "Addis Ababa"):
+            loc = LOC_NGO
+    elif loc == "Ethiopia":                 # everything else: Addis Ababa
+        loc = LOC_AA
+    return (cat, title, company, loc, typ, salary, details)
+
+
+JOBS = [_fix_location(r) for r in JOBS]
