@@ -29,71 +29,99 @@ MAX_FAILS = 5                      # wrong passwords allowed before lockout
 LOCK_MINUTES = 10
 MAX_JOBS_SHOWN = 15                # max jobs sent per tap/search (avoids Telegram flood limits)
 DB_FILE = "bot.db"
+FREE_PERCENT = 35                  # share of jobs free users can see
+from jobs_data import JOBS, JOBS_SEED_VERSION   # the real job list
 # ===========================================================
 
 TEXTS = {
     "en": {
-        "welcome": "👋 Welcome to <b>Ethiopia Jobs Bot</b>!\n\nPick a category below, or type a keyword like <i>bank</i>, <i>Hawassa</i> or <i>engineer</i> to search.",
+        "welcome": "👋 Welcome to <b>Ethiopia Jobs Bot</b>!\n\nPick a category below, or type a keyword like <i>bank</i>, <i>Hawassa</i> or <i>engineer</i> to search.\n\n🆓 Free: 35% of the jobs\n💎 Subscribe: all jobs + salaries + we apply for you",
         "all_jobs": "📋 All jobs",
         "change_lang": "🌐 Change language",
         "no_jobs": "No jobs found. Try another keyword or category.",
-        "apply": "✅ Apply",
-        "deadline": "Deadline",
-        "pay_info": "🔒 To apply, you need a one-time <b>lifetime subscription of {price} birr</b>.\n\nPayment options:\n{accounts}\n\nAfter paying, tap the button below and send a screenshot of your payment.",
+        "apply": "📩 Apply through us",
+        "salary": "💰 Salary",
+        "salary_locked": "🔒 Subscribers only",
+        "subscribe": "💎 Subscribe – see all jobs",
+        "next": "➡️ Show more jobs",
+        "more": "Showing {n} of {total} jobs.",
+        "locked": "🔒 {n} more jobs here are for subscribers only.\nSubscribe once to see ALL jobs with their salaries, and we will apply for you.",
+        "pay_info": "💎 <b>Subscribe once – lifetime access for {price} birr</b>\n\nWhat you get:\n✅ See <b>all</b> jobs – free users see only 35%\n✅ See the <b>salary</b> of every job\n✅ We apply for you – send your education papers and we submit your application\n✅ New jobs added all the time, forever\n\nPayment options:\n{accounts}\n\nAfter paying, tap the button below and send a screenshot of your payment.",
         "i_paid": "📸 I've paid – send screenshot",
         "send_shot": "Please send your payment screenshot (as a photo) now.",
         "shot_received": "✅ Screenshot received. Please wait while we verify your payment.",
         "pending": "⏳ Your payment is still being verified. Please wait.",
-        "approved": "🎉 Payment confirmed! You can now apply to all jobs, forever.",
+        "approved": "🎉 Payment confirmed! You can now see all jobs with salaries and apply through us, forever.",
         "rejected": "❌ We couldn't confirm your payment. Please send a clear, correct screenshot.",
         "need_photo": "Please send a photo (screenshot) of your payment.",
-        "apply_link": "Apply here:",
-        "more": "Showing the latest {n} jobs. Type a keyword (e.g. bank, Hawassa) to narrow it down.",
+        "apply_intro": "📎 <b>Applying for: {title}</b>\n\nSend your <b>education documents</b> (photos or PDF), your CV if you have one, and your <b>phone number</b> as a text message.\nWhen you have sent everything, tap the button below. We will apply for you and message you here.",
+        "apply_done_btn": "✅ I've sent everything",
+        "apply_cancel": "❌ Cancel",
+        "apply_got": "📥 Received ({n}). Send more, or tap “I've sent everything”.",
+        "apply_empty": "Please send at least one document first.",
+        "apply_sent": "✅ Your documents reached us. We will apply for you and message you here.",
+        "apply_cancelled": "Cancelled.",
+        "applied_notice": "🎉 We have submitted your application for <b>{title}</b> ({company}). Good luck!",
     },
     "am": {
-        "welcome": "👋 እንኳን ወደ <b>Ethiopia Jobs Bot</b> በደህና መጡ!\n\nምድብ ይምረጡ ወይም ቁልፍ ቃል ይጻፉ (ለምሳሌ፦ <i>bank</i>, <i>Hawassa</i>)።",
+        "welcome": "👋 እንኳን ወደ <b>Ethiopia Jobs Bot</b> በደህና መጡ!\n\nምድብ ይምረጡ ወይም ቁልፍ ቃል ይጻፉ (ለምሳሌ፦ <i>bank</i>, <i>Hawassa</i>)።\n\n🆓 ነፃ፦ 35% ስራዎች\n💎 ሲመዘገቡ፦ ሁሉም ስራዎች + ደመወዝ + እኛ እናመለክትልዎታለን",
         "all_jobs": "📋 ሁሉም ስራዎች",
         "change_lang": "🌐 ቋንቋ ቀይር",
         "no_jobs": "ምንም ስራ አልተገኘም። ሌላ ቁልፍ ቃል ወይም ምድብ ይሞክሩ።",
-        "apply": "✅ ያመልክቱ",
-        "deadline": "ማብቂያ ቀን",
-        "pay_info": "🔒 ለማመልከት የአንድ ጊዜ <b>የዕድሜ ልክ ክፍያ {price} ብር</b> መክፈል አለብዎት።\n\nየክፍያ አማራጮች፦\n{accounts}\n\nከከፈሉ በኋላ ከታች ያለውን ቁልፍ ተጭነው የክፍያውን ስክሪንሾት ይላኩ።",
+        "apply": "📩 በእኛ በኩል ያመልክቱ",
+        "salary": "💰 ደመወዝ",
+        "salary_locked": "🔒 ለተመዝጋቢዎች ብቻ",
+        "subscribe": "💎 ይመዝገቡ – ሁሉንም ስራዎች ይመልከቱ",
+        "next": "➡️ ተጨማሪ ስራዎች አሳይ",
+        "more": "ከ{total} ስራዎች {n} ይታያሉ።",
+        "locked": "🔒 በዚህ ዝርዝር ውስጥ ተጨማሪ {n} ስራዎች ለተመዝጋቢዎች ብቻ ናቸው።\nአንድ ጊዜ ይመዝገቡ፣ ሁሉንም ስራዎች ከደመወዛቸው ጋር ይመልከቱ፣ እኛም እናመለክትልዎታለን።",
+        "pay_info": "💎 <b>አንድ ጊዜ ይመዝገቡ – የዕድሜ ልክ አገልግሎት በ{price} ብር</b>\n\nየሚያገኙት፦\n✅ <b>ሁሉንም</b> ስራዎች ማየት – ነፃ ተጠቃሚዎች 35% ብቻ ያያሉ\n✅ የእያንዳንዱን ስራ <b>ደመወዝ</b> ማየት\n✅ እኛ እናመለክትልዎታለን – የትምህርት ማስረጃዎን ይላኩ፣ ማመልከቻዎን እኛ እናስገባለን\n✅ አዳዲስ ስራዎች ሁልጊዜ ይጨመራሉ\n\nየክፍያ አማራጮች፦\n{accounts}\n\nከከፈሉ በኋላ ከታች ያለውን ቁልፍ ተጭነው የክፍያውን ስክሪንሾት ይላኩ።",
         "i_paid": "📸 ከፍያለሁ – ስክሪንሾት ላክ",
         "send_shot": "እባክዎ የክፍያውን ስክሪንሾት (ፎቶ) አሁን ይላኩ።",
         "shot_received": "✅ ስክሪንሾቱ ደርሶናል። ክፍያዎ እስኪረጋገጥ ድረስ ይጠብቁ።",
         "pending": "⏳ ክፍያዎ በመረጋገጥ ላይ ነው። እባክዎ ይጠብቁ።",
-        "approved": "🎉 ክፍያዎ ተረጋግጧል! አሁን በሁሉም ስራዎች ላይ ለዘላለም ማመልከት ይችላሉ።",
+        "approved": "🎉 ክፍያዎ ተረጋግጧል! አሁን ሁሉንም ስራዎች ከደመወዝ ጋር ማየት እና በእኛ በኩል ማመልከት ይችላሉ።",
         "rejected": "❌ ክፍያዎን ማረጋገጥ አልተቻለም። እባክዎ ግልጽና ትክክለኛ ስክሪንሾት ይላኩ።",
         "need_photo": "እባክዎ የክፍያውን ፎቶ (ስክሪንሾት) ይላኩ።",
-        "apply_link": "እዚህ ያመልክቱ፦",
-        "more": "የቅርብ ጊዜ {n} ስራዎች ይታያሉ። ለማጥበብ ቁልፍ ቃል ይጻፉ (ለምሳሌ፦ bank, Hawassa)።",
+        "apply_intro": "📎 <b>የሚያመለክቱት ለ፦ {title}</b>\n\n<b>የትምህርት ማስረጃዎችዎን</b> (ፎቶ ወይም PDF)፣ ካለዎት ሲቪ፣ እና <b>ስልክ ቁጥርዎን</b> በጽሑፍ ይላኩ።\nሁሉንም ከላኩ በኋላ ከታች ያለውን ቁልፍ ይጫኑ። እኛ እናመለክትልዎታለን፣ እዚሁ እናሳውቅዎታለን።",
+        "apply_done_btn": "✅ ሁሉንም ልኬያለሁ",
+        "apply_cancel": "❌ ሰርዝ",
+        "apply_got": "📥 ደርሷል ({n})። ተጨማሪ ይላኩ ወይም “ሁሉንም ልኬያለሁ” ይጫኑ።",
+        "apply_empty": "እባክዎ መጀመሪያ ቢያንስ አንድ ሰነድ ይላኩ።",
+        "apply_sent": "✅ ሰነዶችዎ ደርሰውናል። እናመለክትልዎታለን፣ እዚሁ እናሳውቅዎታለን።",
+        "apply_cancelled": "ተሰርዟል።",
+        "applied_notice": "🎉 ለ<b>{title}</b> ({company}) ማመልከቻዎን አስገብተናል። መልካም ዕድል!",
     },
     "om": {
-        "welcome": "👋 Baga nagaan gara <b>Ethiopia Jobs Bot</b> dhufte!\n\nGosa filadhu ykn jecha barbaaddu barreessi (fkn: <i>bank</i>, <i>Hawassa</i>).",
+        "welcome": "👋 Baga nagaan gara <b>Ethiopia Jobs Bot</b> dhufte!\n\nGosa filadhu ykn jecha barbaaddu barreessi (fkn: <i>bank</i>, <i>Hawassa</i>).\n\n🆓 Bilisaan: hojiiwwan 35%\n💎 Yeroo galmaa'tu: hojiiwwan hunda + mindaa + nuti siif iyyanna",
         "all_jobs": "📋 Hojiiwwan hunda",
         "change_lang": "🌐 Afaan jijjiiri",
         "no_jobs": "Hojiin hin argamne. Jecha biraa ykn gosa biraa yaali.",
-        "apply": "✅ Iyyadhu",
-        "deadline": "Guyyaa xumuraa",
-        "pay_info": "🔒 Iyyachuuf si'a tokko <b>kaffaltii umurii guutuu Birr {price}</b> kaffaluu qabda.\n\nMala kaffaltii:\n{accounts}\n\nErga kaffaltee booda, button armaan gadii cuqaasiitii screenshot kaffaltii ergi.",
+        "apply": "📩 Karaa keenyaan iyyadhu",
+        "salary": "💰 Mindaa",
+        "salary_locked": "🔒 Miseensota qofaaf",
+        "subscribe": "💎 Galmaa'i – hojiiwwan hunda ilaali",
+        "next": "➡️ Hojiiwwan dabalataa agarsiisi",
+        "more": "Hojiiwwan {total} keessaa {n} agarsiifamaniiru.",
+        "locked": "🔒 Tarreeffama kana keessatti hojiiwwan {n} dabalataa miseensota qofaaf.\nSi'a tokko galmaa'i, hojiiwwan hunda mindaa isaanii wajjin ilaali, nuti siif iyyanna.",
+        "pay_info": "💎 <b>Si'a tokko galmaa'i – tajaajila umurii guutuu Birr {price}</b>\n\nWaan argattu:\n✅ Hojiiwwan <b>hunda</b> ilaaluu – fayyadamtoonni bilisaa 35% qofa ilaalu\n✅ <b>Mindaa</b> hojii hunda ilaaluu\n✅ Nuti siif iyyanna – ragaa barnootaa kee ergi, iyyannoo kee nuti galchina\n✅ Hojiiwwan haaraan yeroo hunda dabalamu\n\nMala kaffaltii:\n{accounts}\n\nErga kaffaltee booda, button armaan gadii cuqaasiitii screenshot kaffaltii ergi.",
         "i_paid": "📸 Kaffaleera – screenshot ergi",
         "send_shot": "Maaloo screenshot (suuraa) kaffaltii amma ergi.",
         "shot_received": "✅ Screenshot argadheerra. Hanga kaffaltiin kee mirkanaa'utti eegi.",
         "pending": "⏳ Kaffaltiin kee mirkaneeffamaa jira. Maaloo eegi.",
-        "approved": "🎉 Kaffaltiin kee mirkanaa'eera! Amma hojiiwwan hunda irratti yeroo hunda iyyachuu dandeessa.",
+        "approved": "🎉 Kaffaltiin kee mirkanaa'eera! Amma hojiiwwan hunda mindaa wajjin ilaaluu fi karaa keenyaan iyyachuu dandeessa.",
         "rejected": "❌ Kaffaltiin kee mirkaneeffachuu hin dandeenye. Maaloo screenshot ifaa fi sirrii ergi.",
         "need_photo": "Maaloo suuraa (screenshot) kaffaltii ergi.",
-        "apply_link": "Asitti iyyadhu:",
-        "more": "Hojiiwwan haaraa {n} agarsiifamaniiru. Hanga xiqqeessuuf jecha barreessi (fkn: bank, Hawassa).",
+        "apply_intro": "📎 <b>Iyyannoo: {title}</b>\n\n<b>Ragaalee barnootaa kee</b> (suuraa ykn PDF), CV yoo qabaatte, fi <b>lakkoofsa bilbilaa kee</b> barreeffamaan ergi.\nHunda erguun booda button armaan gadii cuqaasi. Nuti siif iyyanna, asuma si beeksifna.",
+        "apply_done_btn": "✅ Hunda ergeera",
+        "apply_cancel": "❌ Haqi",
+        "apply_got": "📥 Argameera ({n}). Dabalataa ergi, ykn “Hunda ergeera” cuqaasi.",
+        "apply_empty": "Maaloo duraan xiqqaate ragaa tokko ergi.",
+        "apply_sent": "✅ Ragaaleen kee nu bira ga'eera. Siif iyyannee asuma si beeksifna.",
+        "apply_cancelled": "Haqameera.",
+        "applied_notice": "🎉 Iyyannoo kee <b>{title}</b> ({company}) tiif galchineerra. Milkaa'ina!",
     },
 }
-
-SAMPLE_JOBS = [
-    ("Airline", "Customer Service Agent", "Ethiopian Airlines", "Addis Ababa", "Full-time", "30 Dec 2026", "https://www.ethiopianairlines.com"),
-    ("NGO", "Field Coordinator", "World Vision Ethiopia", "Hawassa", "Full-time", "10 Jan 2027", "https://www.wvi.org/ethiopia"),
-    ("Banking", "Junior Bank Officer", "Commercial Bank of Ethiopia", "Hawassa", "Full-time", "25 Dec 2026", "https://www.combanketh.et"),
-    ("Telecom", "Network Engineer", "Ethio Telecom", "Addis Ababa", "Full-time", "12 Jan 2027", "https://www.ethiotelecom.et"),
-]
 
 
 # ------------------------- database -------------------------
@@ -195,25 +223,49 @@ def check_password(pw):
     return hmac.compare_digest(hash_pw(pw, bytes.fromhex(salt_hex)), stored)
 
 
+def seed_jobs():
+    """Load the real job list once (replaces any sample/old jobs)."""
+    counters, rows = {}, []
+    for cat, title, company, loc, typ, salary, details in JOBS:
+        i = counters.get(cat, 0)
+        counters[cat] = i + 1
+        free = 1 if (i * 7) % 20 < 7 else 0          # spreads ~35% free jobs across each category
+        rows.append((cat, title, company, loc, typ, salary, details, free, "", ""))
+    with db() as c:
+        c.execute("DELETE FROM jobs")
+        c.executemany("INSERT INTO jobs(category,title,company,location,type,salary,details,free,deadline,link) "
+                      "VALUES(?,?,?,?,?,?,?,?,?,?)", list(reversed(rows)))   # newest id = first in list
+    set_setting("jobs_seed", JOBS_SEED_VERSION)
+
+
 def init_db():
     with db() as c:
         c.execute(f"""CREATE TABLE IF NOT EXISTS users(
             user_id {BIG} PRIMARY KEY, lang TEXT DEFAULT 'en', paid INTEGER DEFAULT 0)""")
         c.execute(f"""CREATE TABLE IF NOT EXISTS jobs(
             id {PK}, category TEXT, title TEXT, company TEXT,
-            location TEXT, type TEXT, deadline TEXT, link TEXT)""")
+            location TEXT, type TEXT, deadline TEXT, link TEXT,
+            salary TEXT, details TEXT, free INTEGER DEFAULT 0)""")
         c.execute(f"""CREATE TABLE IF NOT EXISTS payments(
             id {PK}, user_id {BIG}, status TEXT DEFAULT 'pending',
             amount INTEGER DEFAULT 0)""")
+        c.execute(f"""CREATE TABLE IF NOT EXISTS applications(
+            id {PK}, user_id {BIG}, job_id INTEGER, status TEXT DEFAULT 'sent')""")
         c.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT)")
-        if not USE_PG:
-            try:  # upgrade older local databases
-                c.execute("ALTER TABLE payments ADD COLUMN amount INTEGER DEFAULT 0")
-            except sqlite3.OperationalError:
-                pass
-        if c.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 0:
-            c.executemany("INSERT INTO jobs(category,title,company,location,type,deadline,link) VALUES(?,?,?,?,?,?,?)",
-                          SAMPLE_JOBS)
+        upgrades = ["ALTER TABLE payments ADD COLUMN amount INTEGER DEFAULT 0",
+                    "ALTER TABLE jobs ADD COLUMN salary TEXT",
+                    "ALTER TABLE jobs ADD COLUMN details TEXT",
+                    "ALTER TABLE jobs ADD COLUMN free INTEGER DEFAULT 0"]
+        for sql in upgrades:   # upgrade databases created by older versions
+            if USE_PG:
+                c.execute(sql.replace("ADD COLUMN", "ADD COLUMN IF NOT EXISTS"))
+            else:
+                try:
+                    c.execute(sql)
+                except sqlite3.OperationalError:
+                    pass
+    if get_setting("jobs_seed") != JOBS_SEED_VERSION:
+        seed_jobs()
     if FORCE_RESET_PASSWORD or get_setting("pw_hash") is None:
         set_password(ADMIN_PASSWORD)
 
@@ -259,33 +311,55 @@ def lang_keyboard():
 
 def main_menu(uid):
     with db() as c:
-        cats = [r["category"] for r in c.execute("SELECT DISTINCT category FROM jobs ORDER BY category")]
-    rows = [[InlineKeyboardButton(f"📂 {cat}", callback_data=f"cat:{cat}")] for cat in cats]
+        found = c.execute("SELECT category, COUNT(*) AS n FROM jobs GROUP BY category").fetchall()
+    found = sorted(found, key=lambda r: (r["category"] == "Other Jobs", r["category"]))
+    rows = [[InlineKeyboardButton(f"📂 {r['category']} ({r['n']})", callback_data=f"cat:{r['category']}")] for r in found]
     rows.append([InlineKeyboardButton(t(uid, "all_jobs"), callback_data="cat:ALL")])
     rows.append([InlineKeyboardButton(t(uid, "change_lang"), callback_data="chlang")])
     return InlineKeyboardMarkup(rows)
 
 
-def job_text(uid, j):
+def job_text(uid, j, paid):
     e = html.escape
-    return (f"💼 <b>{e(j['title'])}</b>\n"
+    salary = e(j["salary"] or "-") if paid else t(uid, "salary_locked")
+    text = (f"💼 <b>{e(j['title'])}</b>\n"
             f"🏢 {e(j['company'])}\n"
             f"📍 {e(j['location'])}\n"
-            f"🕒 {e(j['type'])}\n"
-            f"⏳ {t(uid, 'deadline')}: {e(j['deadline'])}\n"
-            f"🏷 {e(j['category'])}")
+            f"🕒 {e(j['type'])}\n")
+    if j["details"]:
+        text += f"📝 {e(j['details'])}\n"
+    return text + f"{t(uid, 'salary')}: {salary}\n🏷 {e(j['category'])}"
 
 
-async def send_jobs(context, chat_id, uid, jobs):
+def subscribe_kb(uid):
+    return InlineKeyboardMarkup([[InlineKeyboardButton(t(uid, "subscribe"), callback_data="sub")]])
+
+
+def jobs_for(cat):
+    with db() as c:
+        if cat == "ALL":
+            return c.execute("SELECT * FROM jobs ORDER BY id DESC").fetchall()
+        return c.execute("SELECT * FROM jobs WHERE category=? ORDER BY id DESC", (cat,)).fetchall()
+
+
+async def send_jobs(context, chat_id, uid, jobs, offset=0, cat=None):
     if not jobs:
         await context.bot.send_message(chat_id, t(uid, "no_jobs"))
         return
-    total = len(jobs)
-    for j in jobs[:MAX_JOBS_SHOWN]:
+    paid = is_paid(uid)
+    visible = list(jobs) if paid else [j for j in jobs if j["free"]]
+    locked = len(jobs) - len(visible)
+    end = offset + MAX_JOBS_SHOWN
+    for j in visible[offset:end]:
         btn = InlineKeyboardMarkup([[InlineKeyboardButton(t(uid, "apply"), callback_data=f"apply:{j['id']}")]])
-        await context.bot.send_message(chat_id, job_text(uid, j), reply_markup=btn, parse_mode="HTML")
-    if total > MAX_JOBS_SHOWN:
-        await context.bot.send_message(chat_id, t(uid, "more", n=MAX_JOBS_SHOWN))
+        await context.bot.send_message(chat_id, job_text(uid, j, paid), reply_markup=btn, parse_mode="HTML")
+    if end < len(visible):
+        more_btn = None
+        if cat is not None:
+            more_btn = InlineKeyboardMarkup([[InlineKeyboardButton(t(uid, "next"), callback_data=f"pg:{cat}:{end}")]])
+        await context.bot.send_message(chat_id, t(uid, "more", n=end, total=len(visible)), reply_markup=more_btn)
+    elif locked:
+        await context.bot.send_message(chat_id, t(uid, "locked", n=locked), reply_markup=subscribe_kb(uid))
 
 
 # ------------------------- admin session helpers -------------------------
@@ -399,8 +473,9 @@ async def on_admin_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["admin_state"] = "add_job"
         await show(update,
                    "Send the job in this format (7 parts separated by <code>|</code>):\n\n"
-                   "<code>Category | Title | Company | Location | Type | Deadline | Link</code>\n\n"
-                   "Example:\n<code>NGO | Driver | UNICEF | Hawassa | Full-time | 30 Jan 2027 | https://example.com</code>",
+                   "<code>Category | Title | Company | Location | Type | Salary | Details</code>\n\n"
+                   "Example:\n<code>NGO | Driver | UNICEF | Hawassa | Full-time | 25,000 birr | Grade 10+, 2 years experience</code>\n\n"
+                   "(No deadline and no link: people apply through the bot.)",
                    cancel_kb())
 
     elif action == "deljobs":
@@ -518,12 +593,15 @@ async def handle_admin_input(update: Update, context: ContextTypes.DEFAULT_TYPE,
             context.user_data["admin_state"] = "add_job"
             await update.message.reply_text(
                 "❌ I need exactly 7 parts separated by | . Try again:\n"
-                "<code>Category | Title | Company | Location | Type | Deadline | Link</code>",
+                "<code>Category | Title | Company | Location | Type | Salary | Details</code>",
                 reply_markup=cancel_kb(), parse_mode="HTML")
             return
         with db() as c:
-            job_id = insert_id(c, "INSERT INTO jobs(category,title,company,location,type,deadline,link) "
-                               "VALUES(?,?,?,?,?,?,?)", fields)
+            n = c.execute("SELECT COUNT(*) FROM jobs WHERE category=?", (fields[0],)).fetchone()[0]
+            f = c.execute("SELECT COUNT(*) FROM jobs WHERE category=? AND free=1", (fields[0],)).fetchone()[0]
+            free = 1 if f < FREE_PERCENT / 100 * (n + 1) else 0   # keep about 35% of each category free
+            job_id = insert_id(c, "INSERT INTO jobs(category,title,company,location,type,salary,details,free,deadline,link) "
+                               "VALUES(?,?,?,?,?,?,?,?,?,?)", fields + [free, "", ""])
         kb = InlineKeyboardMarkup([
             [InlineKeyboardButton("➕ Add another", callback_data="adm:addjob")],
             [InlineKeyboardButton("⬅️ Back to panel", callback_data="adm:home")],
@@ -585,12 +663,39 @@ async def on_category(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await q.answer()
     uid = q.from_user.id
     cat = q.data.split(":", 1)[1]
-    with db() as c:
-        if cat == "ALL":
-            jobs = c.execute("SELECT * FROM jobs ORDER BY id DESC").fetchall()
-        else:
-            jobs = c.execute("SELECT * FROM jobs WHERE category=? ORDER BY id DESC", (cat,)).fetchall()
-    await send_jobs(context, uid, uid, jobs)
+    await send_jobs(context, uid, uid, jobs_for(cat), 0, cat)
+
+
+async def on_page(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    uid = q.from_user.id
+    cat, off = q.data.split(":", 1)[1].rsplit(":", 1)
+    await send_jobs(context, uid, uid, jobs_for(cat), int(off), cat)
+
+
+async def send_pitch(context, uid):
+    if has_pending(uid):
+        await context.bot.send_message(uid, t(uid, "pending"))
+        return
+    btn = InlineKeyboardMarkup([[InlineKeyboardButton(t(uid, "i_paid"), callback_data="paid")]])
+    await context.bot.send_message(
+        uid, t(uid, "pay_info", price=get_price(), accounts=html.escape(get_accounts())),
+        reply_markup=btn, parse_mode="HTML")
+
+
+async def on_subscribe(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    if not is_paid(q.from_user.id):
+        await send_pitch(context, q.from_user.id)
+
+
+def apply_kb(uid):
+    return InlineKeyboardMarkup([[
+        InlineKeyboardButton(t(uid, "apply_done_btn"), callback_data="applydone"),
+        InlineKeyboardButton(t(uid, "apply_cancel"), callback_data="applycancel"),
+    ]])
 
 
 async def on_apply(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -598,24 +703,88 @@ async def on_apply(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await q.answer()
     uid = q.from_user.id
     job_id = int(q.data.split(":")[1])
-
-    if is_paid(uid):
-        with db() as c:
-            j = c.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
-        if j:
-            await context.bot.send_message(
-                uid, f"<b>{html.escape(j['title'])}</b> – {html.escape(j['company'])}\n"
-                     f"{t(uid, 'apply_link')} {html.escape(j['link'])}", parse_mode="HTML")
+    if not is_paid(uid):
+        await send_pitch(context, uid)
         return
-
-    if has_pending(uid):
-        await context.bot.send_message(uid, t(uid, "pending"))
+    with db() as c:
+        j = c.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+    if not j:
         return
+    context.user_data["apply"] = {"job_id": job_id, "title": j["title"], "company": j["company"],
+                                  "category": j["category"], "msgs": []}
+    await context.bot.send_message(uid, t(uid, "apply_intro", title=html.escape(j["title"])),
+                                   reply_markup=apply_kb(uid), parse_mode="HTML")
 
-    btn = InlineKeyboardMarkup([[InlineKeyboardButton(t(uid, "i_paid"), callback_data="paid")]])
-    await context.bot.send_message(
-        uid, t(uid, "pay_info", price=get_price(), accounts=html.escape(get_accounts())),
-        reply_markup=btn, parse_mode="HTML")
+
+async def collect_application(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Remember every document/photo/text the user sends while applying."""
+    uid = update.effective_user.id
+    sess = context.user_data["apply"]
+    if len(sess["msgs"]) < 15:
+        sess["msgs"].append(update.message.message_id)
+    await update.message.reply_text(t(uid, "apply_got", n=len(sess["msgs"])), reply_markup=apply_kb(uid))
+
+
+async def on_apply_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    user = q.from_user
+    uid = user.id
+    sess = context.user_data.get("apply")
+    if not sess:
+        await q.answer()
+        return
+    if not sess["msgs"]:
+        await q.answer(t(uid, "apply_empty"), show_alert=True)
+        return
+    await q.answer()
+    context.user_data.pop("apply", None)
+    with db() as c:
+        app_id = insert_id(c, "INSERT INTO applications(user_id, job_id) VALUES(?,?)", (uid, sess["job_id"]))
+    e = html.escape
+    summary = (f"📥 <b>New application #{app_id}</b>\n💼 {e(sess['title'])} – {e(sess['company'])}\n"
+               f"🏷 {e(sess['category'])} · Job ID {sess['job_id']}\n"
+               f"👤 <a href=\"tg://user?id={uid}\">{e(user.full_name)}</a> (@{user.username or '-'})\n"
+               f"🆔 {uid}\n📎 {len(sess['msgs'])} item(s) below")
+    mark = InlineKeyboardMarkup([[InlineKeyboardButton("✅ Mark as applied", callback_data=f"appdone:{app_id}")]])
+    for admin in ADMIN_IDS:
+        try:
+            await context.bot.send_message(admin, summary, reply_markup=mark, parse_mode="HTML")
+            for mid in sess["msgs"]:
+                await context.bot.copy_message(admin, uid, mid)
+        except Exception as ex:
+            print("Could not send application to admin", admin, ex)
+    await context.bot.send_message(uid, t(uid, "apply_sent"))
+
+
+async def on_apply_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    context.user_data.pop("apply", None)
+    await context.bot.send_message(q.from_user.id, t(q.from_user.id, "apply_cancelled"))
+
+
+async def on_app_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    if not is_admin(q.from_user.id):
+        await q.answer("Admins only.", show_alert=True)
+        return
+    app_id = int(q.data.split(":")[1])
+    with db() as c:
+        a = c.execute("SELECT * FROM applications WHERE id=?", (app_id,)).fetchone()
+        if not a or a["status"] == "applied":
+            await q.answer("Already marked.", show_alert=True)
+            return
+        c.execute("UPDATE applications SET status='applied' WHERE id=?", (app_id,))
+        j = c.execute("SELECT title, company FROM jobs WHERE id=?", (a["job_id"],)).fetchone()
+    await q.answer("Marked as applied. The user was notified.")
+    try:
+        await q.edit_message_text((q.message.text or "") + "\n\n✅ APPLIED")
+    except Exception:
+        pass
+    if j:
+        await context.bot.send_message(
+            a["user_id"], t(a["user_id"], "applied_notice", title=html.escape(j["title"]), company=html.escape(j["company"])),
+            parse_mode="HTML")
 
 
 async def on_paid_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -631,6 +800,9 @@ async def on_paid_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def on_screenshot(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     uid = user.id
+    if context.user_data.get("apply"):
+        await collect_application(update, context)
+        return
     if not context.user_data.get("awaiting_shot") or is_paid(uid):
         return
 
@@ -664,6 +836,9 @@ async def on_screenshot(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def on_wrong_media(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
+    if context.user_data.get("apply"):
+        await collect_application(update, context)
+        return
     if context.user_data.get("awaiting_shot"):
         await update.message.reply_text(t(uid, "need_photo"))
 
@@ -708,6 +883,10 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     state = context.user_data.get("admin_state")
     if state and is_admin(uid):
         await handle_admin_input(update, context, state)
+        return
+
+    if context.user_data.get("apply"):
+        await collect_application(update, context)
         return
 
     with db() as c:
@@ -763,6 +942,11 @@ def main():
     app.add_handler(CallbackQueryHandler(on_category, pattern=r"^cat:"))
     app.add_handler(CallbackQueryHandler(on_apply, pattern=r"^apply:"))
     app.add_handler(CallbackQueryHandler(on_paid_button, pattern=r"^paid$"))
+    app.add_handler(CallbackQueryHandler(on_page, pattern=r"^pg:"))
+    app.add_handler(CallbackQueryHandler(on_subscribe, pattern=r"^sub$"))
+    app.add_handler(CallbackQueryHandler(on_apply_done, pattern=r"^applydone$"))
+    app.add_handler(CallbackQueryHandler(on_apply_cancel, pattern=r"^applycancel$"))
+    app.add_handler(CallbackQueryHandler(on_app_done, pattern=r"^appdone:"))
     app.add_handler(CallbackQueryHandler(on_decision, pattern=r"^(approve|reject):"))
     app.add_handler(CallbackQueryHandler(on_admin_cb, pattern=r"^adm:"))
 
