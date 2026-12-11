@@ -57,3 +57,67 @@ def estimate(row):
 
 JOBS = [estimate(r) for r in JOBS]
 JOBS_SEED_VERSION = "5"
+
+# From the owner's unjobs.org screenshots (no deadlines shown)
+SRC = "https://unjobs.org (Addis Ababa list)"
+SENIOR = ("Senior", "Chief", "Director", "Head", "Lead", "Manager", "Advisor", "Principal")
+
+
+def shot(group, org, titles):
+    for title in titles.split(";"):
+        n = 150000 if any(w in title for w in SENIOR) else 80000
+        JOBS.append((group, title.strip(), org, "See vacancy",
+                     f"about {n:,} birr (our estimate, not official)", "-", "Confirm it is still open", SRC))
+
+
+shot(ADD, "UNECA", "Chief of Unit, Finance;Chief of Section, African Climate Policy;Chief of Administration")
+G = "NGO - Addis Ababa"
+for org, titles in [
+    ("Save the Children", "MEAL Coordinator;Economic Empowerment Officer;RMNCH Zonal Coordinator"),
+    ("Management Sciences for Health", "Senior TB Laboratory Advisor;Regional M&E Advisor"),
+    ("Norwegian Refugee Council", "Grants Manager"),
+    ("ILRI", "MSc Graduate Fellowship (RESTORE);Youth Enterprise Development and Inclusive Finance Specialist"),
+    ("Global Green Growth Institute", "Climate Finance Senior Officer / Project Manager"),
+    ("Catholic Relief Services", "Human Resources Officer;Program Manager II - Emergency"),
+    ("Danish Refugee Council", "MEAL Officer (Roving)"),
+    ("CBM", "Programme Officer"),
+    ("Fika", "Program IT Coordinator"),
+    ("MasterCard Foundation", "Head, People and Culture Business Partner"),
+    ("Innovations for Poverty Action", "Country Director"),
+    ("ITDP", "Senior Program Lead, STEP East Africa"),
+    ("PATH", "MEAL and Research Manager (IIH);Project Director (IIH)"),
+    ("Mercy Corps", "Safety and Security Coordinator;Market System Development Advisor"),
+    ("MicroSave Consulting", "Senior Manager, Inclusive Financial Ecosystems;Assistant Manager, Inclusive Financial Ecosystems"),
+    ("Solidaridad Network", "Project Officer - Coffee"),
+    ("TechnoServe", "Associate Business Advisor"),
+    ("Oxford Policy Management", "Principal Consultant, Climate and Health"),
+    ("Employer listed as ETH", "Senior Manager, Grants and Finance;Technical Manager;Technical Senior Manager, Maternal and Child Health;Senior Project Manager"),
+]:
+    shot(G, org, titles)
+shot("NGO - Oromia/Jimma", "PATH", "Regional Clinical Officer, REACH Malaria")
+JOBS_SEED_VERSION = "6"
+
+# Short salary label, plus TYPICAL education level (not copied from each vacancy)
+def finish(r):
+    title, kind, salary = r[1], r[3], r[4]
+    salary = salary.replace("about ", "Est. ").replace(" (our estimate, not official)", "")
+    if kind == "Internship":
+        edu = "University student or recent graduate"
+    elif title == "Nurse":
+        edu = "Nursing qualification"
+    elif "Fellowship" in title:
+        edu = "MSc student"
+    elif any(g in salary for g in ("P-3", "P-4", "P-5", "NO-C")) or title.startswith(("Chief", "Country Director")):
+        edu = "Master's degree (or Bachelor's plus more experience)"
+    elif "G-6" in salary:
+        edu = "High school diploma plus experience"
+    elif any(w in title for w in SENIOR):
+        edu = "Bachelor's or Master's degree"
+    else:
+        edu = "Bachelor's degree"
+    details = f"🎓 Education (typical, check the vacancy): {edu}" + (f"\n{r[6]}" if r[6] else "")
+    return r[:4] + (salary, r[5], details, r[7])
+
+
+JOBS = [finish(r) for r in JOBS]
+JOBS_SEED_VERSION = "7"
