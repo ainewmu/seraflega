@@ -121,3 +121,22 @@ def finish(r):
 
 JOBS = [finish(r) for r in JOBS]
 JOBS_SEED_VERSION = "7"
+
+
+# Owner's rule: education label follows the salary band
+def label(r):
+    if r[3] == "Internship":
+        return r
+    n = int("".join(c for c in r[4].split(" birr")[0] if c.isdigit()) or 0)
+    if not n:
+        return r
+    edu = ("Master's degree" if n > 100000 else
+           "Bachelor's degree, more than 2 years' experience" if n > 60000 else
+           "Bachelor's degree, no experience")
+    rest = r[6].split("\n")[1:]
+    return r[:6] + ("\n".join([f"🎓 Education: {edu}"] + rest), r[7])
+
+
+JOBS = [label(r) for r in JOBS]
+JOBS = [r[:6] + (r[6].replace("Education (typical, check the vacancy)", "Education"), r[7]) for r in JOBS]
+JOBS_SEED_VERSION = "8"
