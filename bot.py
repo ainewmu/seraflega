@@ -13,9 +13,9 @@ from telegram.ext import (ApplicationBuilder, CommandHandler, CallbackQueryHandl
                           MessageHandler, ContextTypes, filters)
 
 # ================== SETTINGS (edit these) ==================
-TOKEN = os.environ["BOT_TOKEN"]
+TOKEN = os.getenv("BOT_TOKEN", "9281724526:AAGH6UATAw14hco1K-_VUi-1OAn9whS97RU")
 ADMIN_IDS = [8565823278]            # your Telegram user ID (get it from @userinfobot)
-ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
+ADMIN_PASSWORD = "bobmarley#123"     # first-time password. You can change it inside the panel.
 FORCE_RESET_PASSWORD = False       # set True once if you forget the password, then set back to False
 
 # Defaults only. After first run you edit these from the admin panel.
