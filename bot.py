@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import html
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -12,9 +13,9 @@ from telegram.ext import (ApplicationBuilder, CommandHandler, CallbackQueryHandl
                           MessageHandler, ContextTypes, filters)
 
 # ================== SETTINGS (edit these) ==================
-TOKEN = os.getenv("BOT_TOKEN", "9281724526:AAGH6UATAw14hco1K-_VUi-1OAn9whS97RU")
+TOKEN = os.environ["BOT_TOKEN"]
 ADMIN_IDS = [8565823278]            # your Telegram user ID (get it from @userinfobot)
-ADMIN_PASSWORD = "bobmarley#123"     # first-time password. You can change it inside the panel.
+ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
 FORCE_RESET_PASSWORD = False       # set True once if you forget the password, then set back to False
 
 # Defaults only. After first run you edit these from the admin panel.
@@ -127,6 +128,32 @@ TEXTS = {
 }
 
 
+NEW = {
+ "en": ("👋 Welcome! Browse UN jobs in Ethiopia by city, or type a keyword.", "ℹ️ About the UN & us", "📤 Apply", "Deadline",
+        "📎 <b>Applying for: {title}</b>\nSend your education documents, CV and phone number, then tap Apply.",
+        "💾 Your documents are saved. Subscribe to submit; we send them to our team once payment is confirmed.",
+        "💎 <b>Subscribe: {price} birr</b>\nWe help you submit your applications.\nWe are not the UN. The UN charges no application fee; this fee is for our service only.\n\n{accounts}\n\nAfter paying, tap below and send a screenshot."),
+ "am": ("👋 እንኳን ደህና መጡ! የUN ስራዎችን በከተማ ይመልከቱ ወይም ቁልፍ ቃል ይጻፉ።", "ℹ️ ስለ UN እና ስለ እኛ", "📤 አመልክት", "የማብቂያ ቀን",
+        "📎 <b>የሚያመለክቱት ለ፦ {title}</b>\nየትምህርት ማስረጃ፣ ሲቪ እና ስልክ ቁጥር ይላኩ፣ ከዚያ አመልክት ይጫኑ።",
+        "💾 ሰነዶችዎ ተቀምጠዋል። ለማስገባት ይመዝገቡ፤ ክፍያ ሲረጋገጥ ለቡድናችን ይላካሉ።",
+        "💎 <b>ምዝገባ፦ {price} ብር</b>\nማመልከቻዎን ለማስገባት እንረዳለን።\nእኛ UN አይደለንም። UN የማመልከቻ ክፍያ አይጠይቅም፤ ክፍያው ለአገልግሎታችን ብቻ ነው።\n\n{accounts}\n\nከከፈሉ በኋላ ስክሪንሾት ይላኩ።"),
+ "om": ("👋 Baga nagaan dhufte! Hojiiwwan UN magaalaadhaan ilaali ykn jecha barreessi.", "ℹ️ Waa'ee UN fi keenya", "📤 Iyyadhu", "Guyyaa dhumaa",
+        "📎 <b>Iyyannoo: {title}</b>\nRagaa barnootaa, CV fi lakkoofsa bilbilaa ergi, achiis Iyyadhu cuqaasi.",
+        "💾 Ragaaleen kee olkaa'amaniiru. Galchuuf galmaa'i; kaffaltiin yeroo mirkanaa'u garee keenyaaf ergama.",
+        "💎 <b>Galmee: Birr {price}</b>\nIyyannoo galchuuf si gargaarra.\nNuti UN miti. UN kaffaltii iyyannoo hin gaafatu; kaffaltiin kun tajaajila keenya qofaaf.\n\n{accounts}\n\nErga kaffaltee booda screenshot ergi."),
+}
+for code, v in NEW.items():
+    TEXTS[code].update(zip(("welcome", "about", "apply_done_btn", "deadline", "apply_intro", "saved", "pay_info"), v))
+TEXTS["en"]["approved"] = "🎉 Payment confirmed! Your saved applications have been sent to our team."
+TEXTS["am"]["approved"] = "🎉 ክፍያዎ ተረጋግጧል! የተቀመጡ ማመልከቻዎችዎ ለቡድናችን ተልከዋል።"
+TEXTS["om"]["approved"] = "🎉 Kaffaltiin mirkanaa'eera! Iyyannoon kee garee keenyaaf ergameera."
+
+DEFAULT_ABOUT_UN = ("The United Nations is an international organization founded in 1945.\n"
+    "UNHCR: refugees. UNICEF: children. UNDP: development. ECA: UN Economic Commission for Africa. UNV: UN Volunteers.\n"
+    "The UN does not charge any fee at any stage of recruitment.")
+DEFAULT_ABOUT_US = "We are an independent service, not part of the UN. We help you apply."
+
+
 # ------------------------- database -------------------------
 # If DATABASE_URL is set (Neon/Postgres) data is stored there and survives restarts.
 # Without it the bot uses the local bot.db file (fine for testing on your own computer).
@@ -226,19 +253,22 @@ def check_password(pw):
     return hmac.compare_digest(hash_pw(pw, bytes.fromhex(salt_hex)), stored)
 
 
+def add_rows(rows):
+    with db() as c:
+        c.executemany("INSERT INTO jobs(category,title,company,location,type,salary,deadline,details,link,free) "
+                      "VALUES(?,?,?,?,?,?,?,?,?,1)",
+                      [(r[0], r[1], r[2], r[0], r[3], r[4], r[5], r[6], r[7]) for r in rows])
+
+
 def seed_jobs():
-    """Load the real job list once (replaces any sample/old jobs)."""
-    counters, rows = {}, []
-    for cat, title, company, loc, typ, salary, details in JOBS:
-        i = counters.get(cat, 0)
-        counters[cat] = i + 1
-        free = 1 if (i * 7) % 20 < 7 else 0          # spreads ~35% free jobs across each category
-        rows.append((cat, title, company, loc, typ, salary, details, free, "", ""))
     with db() as c:
         c.execute("DELETE FROM jobs")
-        c.executemany("INSERT INTO jobs(category,title,company,location,type,salary,details,free,deadline,link) "
-                      "VALUES(?,?,?,?,?,?,?,?,?,?)", list(reversed(rows)))   # newest id = first in list
+    add_rows(JOBS)
     set_setting("jobs_seed", JOBS_SEED_VERSION)
+
+
+def today():
+    return time.strftime("%Y-%m-%d", time.gmtime(time.time() + 3 * 3600))   # Ethiopia time
 
 
 def init_db():
@@ -267,6 +297,9 @@ def init_db():
                     c.execute(sql)
                 except sqlite3.OperationalError:
                     pass
+    with db() as c:
+        c.execute(f"CREATE TABLE IF NOT EXISTS docs(id {PK}, file_id TEXT, kind TEXT, caption TEXT)")
+        c.execute(f"CREATE TABLE IF NOT EXISTS waiting(id {PK}, user_id {BIG}, job_id INTEGER, msgs TEXT)")
     if get_setting("jobs_seed") != JOBS_SEED_VERSION:
         seed_jobs()
     if FORCE_RESET_PASSWORD or get_setting("pw_hash") is None:
@@ -314,25 +347,25 @@ def lang_keyboard():
 
 def main_menu(uid):
     with db() as c:
-        found = c.execute("SELECT category, COUNT(*) AS n FROM jobs GROUP BY category").fetchall()
-    found = sorted(found, key=lambda r: (r["category"] == "Other Jobs", r["category"]))
-    rows = [[InlineKeyboardButton(f"📂 {r['category']} ({r['n']})", callback_data=f"cat:{r['category']}")] for r in found]
-    rows.append([InlineKeyboardButton(t(uid, "all_jobs"), callback_data="cat:ALL")])
-    rows.append([InlineKeyboardButton(t(uid, "change_lang"), callback_data="chlang")])
+        found = c.execute("SELECT category, COUNT(*) AS n FROM jobs GROUP BY category "
+                          "ORDER BY category").fetchall()
+    rows = [[InlineKeyboardButton(f"📍 {r['category']} ({r['n']})", callback_data=f"cat:{r['category']}")] for r in found]
+    for key, data in (("all_jobs", "cat:ALL"), ("about", "about"), ("change_lang", "chlang")):
+        rows.append([InlineKeyboardButton(t(uid, key), callback_data=data)])
     return InlineKeyboardMarkup(rows)
 
 
-def job_text(uid, j, paid):
+def is_closed(j):
+    return (j["deadline"] or "9999") not in ("-",) and (j["deadline"] or "9999") < today()
+
+
+def job_text(uid, j, paid=False):
     e = html.escape
-    salary = e(j["salary"] or "-") if paid else t(uid, "salary_locked")
-    location = e(j["location"] or "-") if paid else t(uid, "salary_locked")
-    text = (f"💼 <b>{e(j['title'])}</b>\n"
-            f"🏢 {e(j['company'])}\n"
-            f"{t(uid, 'location')}: {location}\n"
-            f"🕒 {e(j['type'])}\n")
-    if j["details"]:
-        text += f"📝 {e(j['details'])}\n"
-    return text + f"{t(uid, 'salary')}: {salary}\n🏷 {e(j['category'])}"
+    text = (f"💼 <b>{e(j['title'])}</b>\n🏢 {e(j['company'])}\n{t(uid, 'location')}: {e(j['location'])}\n"
+            f"🕒 {e(j['type'])}\n{t(uid, 'salary')}: {e(j['salary'] or '-')}\n⏰ {t(uid, 'deadline')}: {e(j['deadline'] or '-')}")
+    if is_closed(j):
+        text = "⛔ <b>CLOSED / ተዘግቷል / Cufameera</b>\n" + text
+    return text + (f"\n📝 {e(j['details'])}" if j["details"] else "")
 
 
 def subscribe_kb(uid):
@@ -341,9 +374,9 @@ def subscribe_kb(uid):
 
 def jobs_for(cat):
     with db() as c:
-        if cat == "ALL":
-            return c.execute("SELECT * FROM jobs ORDER BY id DESC").fetchall()
-        return c.execute("SELECT * FROM jobs WHERE category=? ORDER BY id DESC", (cat,)).fetchall()
+        rows = c.execute("SELECT * FROM jobs ORDER BY deadline").fetchall()
+    rows = sorted(rows, key=lambda j: is_closed(j))   # open jobs first
+    return [j for j in rows if cat == "ALL" or j["category"] == cat]
 
 
 async def send_jobs(context, chat_id, uid, jobs, offset=0, cat=None):
@@ -351,7 +384,7 @@ async def send_jobs(context, chat_id, uid, jobs, offset=0, cat=None):
         await context.bot.send_message(chat_id, t(uid, "no_jobs"))
         return
     paid = is_paid(uid)
-    visible = list(jobs) if paid else [j for j in jobs if j["free"]]
+    visible = list(jobs)
     locked = len(jobs) - len(visible)
     end = offset + MAX_JOBS_SHOWN
     for j in visible[offset:end]:
@@ -393,6 +426,10 @@ def panel_kb():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("📊 Stats", callback_data="adm:stats"),
          InlineKeyboardButton("💼 Jobs", callback_data="adm:jobs")],
+        [InlineKeyboardButton("ℹ️ Edit UN text", callback_data="adm:about_un"),
+         InlineKeyboardButton("🤝 Edit About us", callback_data="adm:about_us")],
+        [InlineKeyboardButton("📄 Add my documents", callback_data="adm:add_doc"),
+         InlineKeyboardButton("🗑 Remove all documents", callback_data="adm:cleardocs")],
         [InlineKeyboardButton("💳 Payment methods", callback_data="adm:pay")],
         [InlineKeyboardButton("👥 Grant access", callback_data="adm:grant"),
          InlineKeyboardButton("🔑 Change password", callback_data="adm:pw")],
@@ -475,12 +512,7 @@ async def on_admin_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     elif action == "addjob":
         context.user_data["admin_state"] = "add_job"
-        await show(update,
-                   "Send the job in this format (7 parts separated by <code>|</code>):\n\n"
-                   "<code>Category | Title | Company | Location | Type | Salary | Details</code>\n\n"
-                   "Example:\n<code>NGO | Driver | UNICEF | Hawassa | Full-time | 25,000 birr | Grade 10+, 2 years experience</code>\n\n"
-                   "(No deadline and no link: people apply through the bot.)",
-                   cancel_kb())
+        await show(update, "Send one job per line (you can send many):\n\n<code>City | Title | Agency | Type | Salary | 2026-12-31 | Details | Link</code>\n\nUse - for empty parts.", cancel_kb())
 
     elif action == "deljobs":
         with db() as c:
@@ -501,6 +533,15 @@ async def on_admin_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
               for r in rows]
         kb.append([InlineKeyboardButton("⬅️ Back", callback_data="adm:jobs")])
         await show(update, "✅ Deleted. Tap another to delete, or go back:", InlineKeyboardMarkup(kb))
+
+    elif action in ("about_un", "about_us", "add_doc"):
+        context.user_data["admin_state"] = action
+        await show(update, "Send the file or photo (users will see it)." if action == "add_doc" else "Send the new text.", cancel_kb())
+
+    elif action == "cleardocs":
+        with db() as c:
+            c.execute("DELETE FROM docs")
+        await show(update, "✅ Documents removed.", back_kb())
 
     elif action == "pay":
         kb = InlineKeyboardMarkup([
@@ -591,26 +632,15 @@ async def handle_admin_input(update: Update, context: ContextTypes.DEFAULT_TYPE,
         await update.message.reply_text(f"✅ Price updated to {int(digits)} birr.",
                                         reply_markup=back_kb("⬅️ Back to panel"))
 
+    elif state in ("about_un", "about_us"):
+        set_setting(state, text[:3500])
+        await update.message.reply_text("✅ Updated.", reply_markup=back_kb())
+
     elif state == "add_job":
-        fields = [p.strip() for p in text.split("|")]
-        if len(fields) != 7 or not all(fields):
-            context.user_data["admin_state"] = "add_job"
-            await update.message.reply_text(
-                "❌ I need exactly 7 parts separated by | . Try again:\n"
-                "<code>Category | Title | Company | Location | Type | Salary | Details</code>",
-                reply_markup=cancel_kb(), parse_mode="HTML")
-            return
-        with db() as c:
-            n = c.execute("SELECT COUNT(*) FROM jobs WHERE category=?", (fields[0],)).fetchone()[0]
-            f = c.execute("SELECT COUNT(*) FROM jobs WHERE category=? AND free=1", (fields[0],)).fetchone()[0]
-            free = 1 if f < FREE_PERCENT / 100 * (n + 1) else 0   # keep about 35% of each category free
-            job_id = insert_id(c, "INSERT INTO jobs(category,title,company,location,type,salary,details,free,deadline,link) "
-                               "VALUES(?,?,?,?,?,?,?,?,?,?)", fields + [free, "", ""])
-        kb = InlineKeyboardMarkup([
-            [InlineKeyboardButton("➕ Add another", callback_data="adm:addjob")],
-            [InlineKeyboardButton("⬅️ Back to panel", callback_data="adm:home")],
-        ])
-        await update.message.reply_text(f"✅ Job added (ID {job_id}).", reply_markup=kb)
+        rows = [[p.strip() for p in line.split("|")] for line in text.splitlines() if line.strip()]
+        ok = [r for r in rows if len(r) == 8 and re.fullmatch(r"\d{4}-\d{2}-\d{2}", r[5])]
+        add_rows(ok)
+        await update.message.reply_text(f"✅ Added {len(ok)}, skipped {len(rows) - len(ok)}.", reply_markup=back_kb())
 
     elif state == "grant":
         if not text.isdigit():
@@ -620,6 +650,7 @@ async def handle_admin_input(update: Update, context: ContextTypes.DEFAULT_TYPE,
         with db() as c:
             c.execute("INSERT INTO users(user_id, paid) VALUES(?,1) "
                       "ON CONFLICT(user_id) DO UPDATE SET paid=1", (int(text),))
+        await submit_waiting(context, int(text))
         await update.message.reply_text(f"✅ User {text} now has lifetime access.",
                                         reply_markup=back_kb("⬅️ Back to panel"))
 
@@ -704,20 +735,40 @@ def apply_kb(uid):
 
 async def on_apply(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
-    await q.answer()
     uid = q.from_user.id
-    job_id = int(q.data.split(":")[1])
-    if not is_paid(uid):
-        await send_pitch(context, uid)
-        return
     with db() as c:
-        j = c.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
-    if not j:
+        j = c.execute("SELECT * FROM jobs WHERE id=?", (int(q.data.split(":")[1]),)).fetchone()
+    if not j or is_closed(j):
+        await q.answer("⛔ CLOSED / ተዘግቷል / Cufameera", show_alert=True)
         return
-    context.user_data["apply"] = {"job_id": job_id, "title": j["title"], "company": j["company"],
-                                  "category": j["category"], "msgs": []}
+    await q.answer()
+    context.user_data["awaiting_shot"] = False
+    context.user_data["apply"] = {"job_id": j["id"], "msgs": []}
     await context.bot.send_message(uid, t(uid, "apply_intro", title=html.escape(j["title"])),
                                    reply_markup=apply_kb(uid), parse_mode="HTML")
+
+
+async def submit_waiting(context, uid):
+    with db() as c:
+        waiting = c.execute("SELECT * FROM waiting WHERE user_id=?", (uid,)).fetchall()
+    if not waiting:
+        return
+    user = await context.bot.get_chat(uid)
+    for w in waiting:
+        with db() as c:
+            j = c.execute("SELECT * FROM jobs WHERE id=?", (w["job_id"],)).fetchone()
+            app_id = insert_id(c, "INSERT INTO applications(user_id, job_id) VALUES(?,?)", (uid, w["job_id"]))
+            c.execute("DELETE FROM waiting WHERE id=?", (w["id"],))
+        info = f"{j['title']} – {j['company']}\nDeadline: {j['deadline']}\n{j['link']}" if j else "Job was deleted"
+        summary = f"📥 New application #{app_id}\n{info}\n👤 {user.full_name} (@{user.username or '-'}) ID {uid}"
+        mark = InlineKeyboardMarkup([[InlineKeyboardButton("✅ Mark as applied", callback_data=f"appdone:{app_id}")]])
+        for admin in ADMIN_IDS:
+            try:
+                await context.bot.send_message(admin, summary, reply_markup=mark)
+                for mid in w["msgs"].split(","):
+                    await context.bot.copy_message(admin, uid, int(mid))
+            except Exception as ex:
+                print("Could not send application to admin", admin, ex)
 
 
 async def collect_application(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -731,33 +782,49 @@ async def collect_application(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 async def on_apply_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
-    user = q.from_user
-    uid = user.id
+    uid = q.from_user.id
     sess = context.user_data.get("apply")
-    if not sess:
-        await q.answer()
-        return
-    if not sess["msgs"]:
+    if not sess or not sess["msgs"]:
         await q.answer(t(uid, "apply_empty"), show_alert=True)
         return
     await q.answer()
-    context.user_data.pop("apply", None)
+    context.user_data.pop("apply")
     with db() as c:
-        app_id = insert_id(c, "INSERT INTO applications(user_id, job_id) VALUES(?,?)", (uid, sess["job_id"]))
-    e = html.escape
-    summary = (f"📥 <b>New application #{app_id}</b>\n💼 {e(sess['title'])} – {e(sess['company'])}\n"
-               f"🏷 {e(sess['category'])} · Job ID {sess['job_id']}\n"
-               f"👤 <a href=\"tg://user?id={uid}\">{e(user.full_name)}</a> (@{user.username or '-'})\n"
-               f"🆔 {uid}\n📎 {len(sess['msgs'])} item(s) below")
-    mark = InlineKeyboardMarkup([[InlineKeyboardButton("✅ Mark as applied", callback_data=f"appdone:{app_id}")]])
-    for admin in ADMIN_IDS:
-        try:
-            await context.bot.send_message(admin, summary, reply_markup=mark, parse_mode="HTML")
-            for mid in sess["msgs"]:
-                await context.bot.copy_message(admin, uid, mid)
-        except Exception as ex:
-            print("Could not send application to admin", admin, ex)
-    await context.bot.send_message(uid, t(uid, "apply_sent"))
+        c.execute("DELETE FROM waiting WHERE user_id=? AND job_id=?", (uid, sess["job_id"]))
+        c.execute("INSERT INTO waiting(user_id, job_id, msgs) VALUES(?,?,?)",
+                  (uid, sess["job_id"], ",".join(map(str, sess["msgs"]))))
+    if is_paid(uid):
+        await submit_waiting(context, uid)
+        await context.bot.send_message(uid, t(uid, "apply_sent"))
+    else:
+        await context.bot.send_message(uid, t(uid, "saved"))
+        await send_pitch(context, uid)
+
+
+async def on_about(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    uid = q.from_user.id
+    await context.bot.send_message(uid, "🇺🇳 " + get_setting("about_un", DEFAULT_ABOUT_UN))
+    await context.bot.send_message(uid, "🤝 " + get_setting("about_us", DEFAULT_ABOUT_US))
+    with db() as c:
+        docs = c.execute("SELECT * FROM docs ORDER BY id").fetchall()
+    for d in docs:
+        send = context.bot.send_photo if d["kind"] == "photo" else context.bot.send_document
+        await send(uid, d["file_id"], caption=d["caption"])
+
+
+async def save_doc(update, context):
+    m = update.message
+    if context.user_data.get("admin_state") != "add_doc" or not logged_in(context, update.effective_user.id):
+        return False
+    if not (m.photo or m.document):
+        return False
+    fid, kind = (m.photo[-1].file_id, "photo") if m.photo else (m.document.file_id, "document")
+    with db() as c:
+        c.execute("INSERT INTO docs(file_id, kind, caption) VALUES(?,?,?)", (fid, kind, m.caption or ""))
+    await m.reply_text("✅ Saved. Send another, or go back.", reply_markup=back_kb())
+    return True
 
 
 async def on_apply_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -797,11 +864,14 @@ async def on_paid_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = q.from_user.id
     if is_paid(uid):
         return
+    context.user_data.pop("apply", None)
     context.user_data["awaiting_shot"] = True
     await context.bot.send_message(uid, t(uid, "send_shot"))
 
 
 async def on_screenshot(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if await save_doc(update, context):
+        return
     user = update.effective_user
     uid = user.id
     if context.user_data.get("apply"):
@@ -839,6 +909,8 @@ async def on_screenshot(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def on_wrong_media(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if await save_doc(update, context):
+        return
     uid = update.effective_user.id
     if context.user_data.get("apply"):
         await collect_application(update, context)
@@ -871,6 +943,8 @@ async def on_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
             c.execute("INSERT INTO users(user_id, paid) VALUES(?,1) "
                       "ON CONFLICT(user_id) DO UPDATE SET paid=1", (p["user_id"],))
     await q.answer("Done.")
+    if status == "approved":
+        await submit_waiting(context, p["user_id"])
     try:
         await q.edit_message_caption(caption=(q.message.caption or "") + f"\n\n➡️ {status.upper()}")
     except Exception:
@@ -898,13 +972,8 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not known:
         await start(update, context)
         return
-    kw = f"%{update.message.text.strip().lower()}%"
-    by_location = is_paid(uid)          # location is a subscriber feature
-    with db() as c:
-        jobs = c.execute(
-            "SELECT * FROM jobs WHERE lower(title) LIKE ? OR lower(company) LIKE ? OR lower(category) LIKE ?"
-            + (" OR lower(location) LIKE ?" if by_location else "") + " ORDER BY id DESC",
-            (kw, kw, kw) + ((kw,) if by_location else ())).fetchall()
+    word = update.message.text.strip().lower()
+    jobs = [j for j in jobs_for("ALL") if word in f"{j['title']} {j['company']} {j['location']}".lower()]
     await send_jobs(context, uid, uid, jobs)
 
 
@@ -942,6 +1011,7 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("admin", admin_cmd))
 
+    app.add_handler(CallbackQueryHandler(on_about, pattern=r"^about$"))
     app.add_handler(CallbackQueryHandler(on_lang, pattern=r"^lang:"))
     app.add_handler(CallbackQueryHandler(on_chlang, pattern=r"^chlang$"))
     app.add_handler(CallbackQueryHandler(on_category, pattern=r"^cat:"))
