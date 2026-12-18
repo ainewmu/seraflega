@@ -148,10 +148,27 @@ TEXTS["en"]["approved"] = "🎉 Payment confirmed! Your saved applications have 
 TEXTS["am"]["approved"] = "🎉 ክፍያዎ ተረጋግጧል! የተቀመጡ ማመልከቻዎችዎ ለቡድናችን ተልከዋል።"
 TEXTS["om"]["approved"] = "🎉 Kaffaltiin mirkanaa'eera! Iyyannoon kee garee keenyaaf ergameera."
 
+PAY = {"en": "💎 <b>Subscription: {price} birr</b>\n\n{accounts}\n\nAfter paying, tap below and send a screenshot.",
+       "am": "💎 <b>ምዝገባ፦ {price} ብር</b>\n\n{accounts}\n\nከከፈሉ በኋላ ከታች ይጫኑ እና ስክሪንሾት ይላኩ።",
+       "om": "💎 <b>Galmee: Birr {price}</b>\n\n{accounts}\n\nErga kaffaltee booda armaan gadii cuqaasi, screenshot ergi."}
+SAVED = {"en": "📄 Your documents were sent to us for review. Payment is reviewed separately.",
+         "am": "📄 ሰነዶችዎ ለግምገማ ተልከዋል። ክፍያ ለብቻው ይገመገማል።",
+         "om": "📄 Ragaaleen kee ilaalamuuf nuuf ergamaniiru. Kaffaltiin adda ilaalama."}
+DOC_OK = {"en": "✅ Your documents for <b>{title}</b> were approved.",
+          "am": "✅ ለ <b>{title}</b> ያቀረቧቸው ሰነዶች ጸድቀዋል።",
+          "om": "✅ Ragaaleen kee <b>{title}</b> eeyyamameera."}
+DOC_BAD = {"en": "❌ Your documents for <b>{title}</b> were rejected. Please apply again with correct documents.",
+           "am": "❌ ለ <b>{title}</b> ያቀረቧቸው ሰነዶች ውድቅ ሆነዋል። ትክክለኛ ሰነዶችን ይዘው እንደገና ያመልክቱ።",
+           "om": "❌ Ragaaleen kee <b>{title}</b> fudhatama dhaban. Ragaa sirrii ta'een deebi'ii iyyadhu."}
+for code in PAY:
+    TEXTS[code]["pay_info"] = PAY[code]
+    TEXTS[code]["saved"] = SAVED[code]
+
 DEFAULT_ABOUT_UN = ("The United Nations is an international organization founded in 1945.\n"
     "UNHCR: refugees. UNICEF: children. UNDP: development. ECA: UN Economic Commission for Africa. UNV: UN Volunteers.\n"
     "The UN does not charge any fee at any stage of recruitment.")
-DEFAULT_ABOUT_US = "We are an independent service, not part of the UN. We help you apply."
+DEFAULT_ABOUT_US = ("We are an independent service, not part of the UN. The UN charges no fee for applying; "
+    "your subscription pays for our help: checking your documents and submitting your applications.")
 
 
 # ------------------------- database -------------------------
@@ -299,6 +316,7 @@ def init_db():
                     pass
     with db() as c:
         c.execute(f"CREATE TABLE IF NOT EXISTS docs(id {PK}, file_id TEXT, kind TEXT, caption TEXT)")
+        c.execute(f"CREATE TABLE IF NOT EXISTS docreview(id {PK}, user_id {BIG}, job_id INTEGER, msgs TEXT, status TEXT)")
         c.execute(f"CREATE TABLE IF NOT EXISTS waiting(id {PK}, user_id {BIG}, job_id INTEGER, msgs TEXT)")
     if get_setting("jobs_seed") != JOBS_SEED_VERSION:
         seed_jobs()
@@ -650,7 +668,7 @@ async def handle_admin_input(update: Update, context: ContextTypes.DEFAULT_TYPE,
         with db() as c:
             c.execute("INSERT INTO users(user_id, paid) VALUES(?,1) "
                       "ON CONFLICT(user_id) DO UPDATE SET paid=1", (int(text),))
-        await submit_waiting(context, int(text))
+        await submit_ready(context, int(text))
         await update.message.reply_text(f"✅ User {text} now has lifetime access.",
                                         reply_markup=back_kb("⬅️ Back to panel"))
 
@@ -713,6 +731,7 @@ async def send_pitch(context, uid):
     if has_pending(uid):
         await context.bot.send_message(uid, t(uid, "pending"))
         return
+    await send_about(context, uid)
     btn = InlineKeyboardMarkup([[InlineKeyboardButton(t(uid, "i_paid"), callback_data="paid")]])
     await context.bot.send_message(
         uid, t(uid, "pay_info", price=get_price(), accounts=html.escape(get_accounts())),
@@ -748,27 +767,90 @@ async def on_apply(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                    reply_markup=apply_kb(uid), parse_mode="HTML")
 
 
-async def submit_waiting(context, uid):
+async def send_docs(context, admin, review, header, buttons=None):
+    await context.bot.send_message(admin, header)
+    for mid in review["msgs"].split(","):
+        await context.bot.copy_message(admin, review["user_id"], int(mid))
+    if buttons:
+        await context.bot.send_message(admin, "👆 Review the documents above:", reply_markup=buttons)
+
+
+async def send_for_review(context, review_id):
     with db() as c:
-        waiting = c.execute("SELECT * FROM waiting WHERE user_id=?", (uid,)).fetchall()
-    if not waiting:
+        r = c.execute("SELECT * FROM docreview WHERE id=?", (review_id,)).fetchone()
+        j = c.execute("SELECT * FROM jobs WHERE id=?", (r["job_id"],)).fetchone()
+    user = await context.bot.get_chat(r["user_id"])
+    header = (f"📄 Documents #{review_id} to review\n{j['title'] if j else 'Deleted job'} – {j['company'] if j else ''}\n"
+              f"👤 {user.full_name} (@{user.username or '-'}) ID {r['user_id']}")
+    buttons = InlineKeyboardMarkup([[InlineKeyboardButton("✅ Approve documents", callback_data=f"docok:{review_id}"),
+                                     InlineKeyboardButton("❌ Reject documents", callback_data=f"docno:{review_id}")]])
+    for admin in ADMIN_IDS:
+        try:
+            await send_docs(context, admin, r, header, buttons)
+        except Exception as ex:
+            print("Could not send documents to admin", admin, ex)
+
+
+async def submit_ready(context, uid):
+    """Documents approved AND payment approved -> tell the admin to apply."""
+    if not is_paid(uid):
         return
-    user = await context.bot.get_chat(uid)
-    for w in waiting:
+    with db() as c:
+        ready = c.execute("SELECT * FROM docreview WHERE user_id=? AND status='approved'", (uid,)).fetchall()
+    user = await context.bot.get_chat(uid) if ready else None
+    for r in ready:
         with db() as c:
-            j = c.execute("SELECT * FROM jobs WHERE id=?", (w["job_id"],)).fetchone()
-            app_id = insert_id(c, "INSERT INTO applications(user_id, job_id) VALUES(?,?)", (uid, w["job_id"]))
-            c.execute("DELETE FROM waiting WHERE id=?", (w["id"],))
+            j = c.execute("SELECT * FROM jobs WHERE id=?", (r["job_id"],)).fetchone()
+            app_id = insert_id(c, "INSERT INTO applications(user_id, job_id) VALUES(?,?)", (uid, r["job_id"]))
+            c.execute("UPDATE docreview SET status='sent' WHERE id=?", (r["id"],))
         info = f"{j['title']} – {j['company']}\nDeadline: {j['deadline']}\n{j['link']}" if j else "Job was deleted"
-        summary = f"📥 New application #{app_id}\n{info}\n👤 {user.full_name} (@{user.username or '-'}) ID {uid}"
+        header = (f"🚀 READY TO APPLY #{app_id} (documents and payment approved)\n{info}\n"
+                  f"👤 {user.full_name} (@{user.username or '-'}) ID {uid}")
         mark = InlineKeyboardMarkup([[InlineKeyboardButton("✅ Mark as applied", callback_data=f"appdone:{app_id}")]])
         for admin in ADMIN_IDS:
             try:
-                await context.bot.send_message(admin, summary, reply_markup=mark)
-                for mid in w["msgs"].split(","):
-                    await context.bot.copy_message(admin, uid, int(mid))
+                await send_docs(context, admin, r, header, mark)
             except Exception as ex:
                 print("Could not send application to admin", admin, ex)
+        try:
+            await context.bot.send_message(uid, t(uid, "apply_sent"))
+        except Exception:
+            pass
+
+
+async def on_doc_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    admin_id = q.from_user.id
+    if not is_admin(admin_id):
+        await q.answer("Admins only.", show_alert=True)
+        return
+    if not logged_in(context, admin_id):
+        await q.answer("Please log in first: send /admin to the bot, then tap again.", show_alert=True)
+        return
+    action, rid = q.data.split(":")
+    status = "approved" if action == "docok" else "rejected"
+    with db() as c:
+        r = c.execute("SELECT * FROM docreview WHERE id=?", (int(rid),)).fetchone()
+        if not r or r["status"] != "pending":
+            await q.answer("Already handled.", show_alert=True)
+            return
+        c.execute("UPDATE docreview SET status=? WHERE id=?", (status, r["id"]))
+        j = c.execute("SELECT title FROM jobs WHERE id=?", (r["job_id"],)).fetchone()
+    await q.answer("Done.")
+    try:
+        await q.edit_message_text(f"Documents #{r['id']} ➡️ {status.upper()}")
+    except Exception:
+        pass
+    uid, title = r["user_id"], html.escape(j["title"]) if j else ""
+    texts = DOC_OK if status == "approved" else DOC_BAD
+    try:
+        await context.bot.send_message(uid, texts[lang_of(uid)].format(title=title), parse_mode="HTML")
+        if status == "approved" and not is_paid(uid):
+            await send_pitch(context, uid)
+    except Exception as ex:
+        print("Could not notify user", ex)
+    if status == "approved":
+        await submit_ready(context, uid)
 
 
 async def collect_application(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -790,21 +872,17 @@ async def on_apply_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await q.answer()
     context.user_data.pop("apply")
     with db() as c:
-        c.execute("DELETE FROM waiting WHERE user_id=? AND job_id=?", (uid, sess["job_id"]))
-        c.execute("INSERT INTO waiting(user_id, job_id, msgs) VALUES(?,?,?)",
-                  (uid, sess["job_id"], ",".join(map(str, sess["msgs"]))))
-    if is_paid(uid):
-        await submit_waiting(context, uid)
-        await context.bot.send_message(uid, t(uid, "apply_sent"))
-    else:
-        await context.bot.send_message(uid, t(uid, "saved"))
+        c.execute("DELETE FROM docreview WHERE user_id=? AND job_id=? AND status IN ('pending','rejected')",
+                  (uid, sess["job_id"]))
+        rid = insert_id(c, "INSERT INTO docreview(user_id, job_id, msgs, status) VALUES(?,?,?,'pending')",
+                        (uid, sess["job_id"], ",".join(map(str, sess["msgs"]))))
+    await send_for_review(context, rid)
+    await context.bot.send_message(uid, t(uid, "saved"))
+    if not is_paid(uid):
         await send_pitch(context, uid)
 
 
-async def on_about(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    q = update.callback_query
-    await q.answer()
-    uid = q.from_user.id
+async def send_about(context, uid):
     await context.bot.send_message(uid, "🇺🇳 " + get_setting("about_un", DEFAULT_ABOUT_UN))
     await context.bot.send_message(uid, "🤝 " + get_setting("about_us", DEFAULT_ABOUT_US))
     with db() as c:
@@ -812,6 +890,12 @@ async def on_about(update: Update, context: ContextTypes.DEFAULT_TYPE):
     for d in docs:
         send = context.bot.send_photo if d["kind"] == "photo" else context.bot.send_document
         await send(uid, d["file_id"], caption=d["caption"])
+
+
+async def on_about(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    await send_about(context, q.from_user.id)
 
 
 async def save_doc(update, context):
@@ -944,7 +1028,7 @@ async def on_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
                       "ON CONFLICT(user_id) DO UPDATE SET paid=1", (p["user_id"],))
     await q.answer("Done.")
     if status == "approved":
-        await submit_waiting(context, p["user_id"])
+        await submit_ready(context, p["user_id"])
     try:
         await q.edit_message_caption(caption=(q.message.caption or "") + f"\n\n➡️ {status.upper()}")
     except Exception:
@@ -1022,6 +1106,7 @@ def main():
     app.add_handler(CallbackQueryHandler(on_apply_done, pattern=r"^applydone$"))
     app.add_handler(CallbackQueryHandler(on_apply_cancel, pattern=r"^applycancel$"))
     app.add_handler(CallbackQueryHandler(on_app_done, pattern=r"^appdone:"))
+    app.add_handler(CallbackQueryHandler(on_doc_decision, pattern=r"^doc(ok|no):"))
     app.add_handler(CallbackQueryHandler(on_decision, pattern=r"^(approve|reject):"))
     app.add_handler(CallbackQueryHandler(on_admin_cb, pattern=r"^adm:"))
 
